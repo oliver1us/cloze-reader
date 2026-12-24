@@ -1,0 +1,38 @@
+services:
+  cloze-reader:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cloze-reader:latest
+    container_name: cloze-reader
+    restart: unless-stopped
+
+    # Bind explicitly to 0.0.0.0 (all network interfaces, not just localhost)
+    ports:
+      - "0.0.0.0:${APP_PORT:-8080}:8080"
+
+    # Run as unprivileged UID/GID (nginx)
+    user: "101:101"
+
+    # Immutable root filesystem + non-executable ephemeral RAM /tmp
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+
+    # Drop all Linux capabilities and block privilege escalation
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # Resource limits against memory exhaustion or fork bombs
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s

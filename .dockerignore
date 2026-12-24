@@ -1,0 +1,27 @@
+# Dependencies & build output
+node_modules
+dist
+dist-ssr
+
+# Version control & editor metadata
+.git
+.gitignore
+.vscode
+.idea
+
+# Secrets & local environment files
+.env
+.env.*
+*.local
+*.pem
+*.key
+
+# Tests, docs & container configs not needed in JS build stage
+coverage
+src/__tests__
+*.log
+README.md
+AGENTS.md
+Dockerfile
+compose.yml
+.dockerignore
