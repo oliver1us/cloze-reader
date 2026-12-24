@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../i18n';
 
 export interface SliderStep<T extends string> {
   value: T;
@@ -20,6 +21,7 @@ export function SteppedSlider<T extends string>({
   steps,
   onChange,
 }: SteppedSliderProps<T>): React.ReactElement {
+  const { t } = useLanguage();
   const foundIndex = steps.findIndex((s) => s.value === value);
   const activeIndex = foundIndex >= 0 ? foundIndex : 0;
   const maxIndex = steps.length - 1;
@@ -27,13 +29,13 @@ export function SteppedSlider<T extends string>({
 
   return (
     <div className="stepped-slider">
-      <button type="button" aria-label={`Reducir ${label.toLowerCase()}`}
+      <button type="button" aria-label={`${t.decrease} ${label.toLowerCase()}`}
         disabled={activeIndex === 0} onClick={() => onChange(steps[activeIndex - 1].value)}>−</button>
       <div>
         <label htmlFor={id}>{label}</label>
         <output aria-live="polite">{activeStep.pixels} px</output>
       </div>
-      <button type="button" aria-label={`Aumentar ${label.toLowerCase()}`}
+      <button type="button" aria-label={`${t.increase} ${label.toLowerCase()}`}
         disabled={activeIndex === maxIndex} onClick={() => onChange(steps[activeIndex + 1].value)}>+</button>
       <input id={id} type="range" min={0} max={maxIndex} value={activeIndex}
         aria-valuetext={`${activeStep.pixels} px`}

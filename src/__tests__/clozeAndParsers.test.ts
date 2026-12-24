@@ -251,7 +251,7 @@ describe('Reader Settings UI (Stepped Sliders & Font Families)', () => {
 
     const click = (button: HTMLButtonElement) => act(() => button.click());
     const switches = container.querySelectorAll<HTMLButtonElement>('.reader-toolbar__center button');
-    expect(Array.from(switches, b => b.textContent)).toEqual(['Páginas', 'Continuo', 'Opciones', 'Escribir']);
+    expect(Array.from(switches, b => b.textContent)).toEqual(['Pages', 'Infinite scroll', 'Multiple choice', 'Type answer']);
     click(switches[1]);
     click(switches[3]);
     expect(patches).toContainEqual({ layoutMode: 'infinite-scroll' });
@@ -281,9 +281,9 @@ describe('Reader Settings UI (Stepped Sliders & Font Families)', () => {
     });
     expect(patches).toContainEqual({ lineWidth: 'xwide' });
 
-    click(container.querySelector<HTMLButtonElement>('[aria-label="Aumentar tamaño"]')!);
+    click(container.querySelector<HTMLButtonElement>('[aria-label="Increase size"]')!);
     expect(patches).toContainEqual({ fontSize: 'lg' });
-    click(container.querySelector<HTMLButtonElement>('[aria-label="Reducir ancho"]')!);
+    click(container.querySelector<HTMLButtonElement>('[aria-label="Decrease width"]')!);
     expect(patches).toContainEqual({ lineWidth: 'narrow' });
     const density = container.querySelectorAll<HTMLButtonElement>('[aria-labelledby="density-label"] button');
     expect(density[1].getAttribute('aria-pressed')).toBe('true');
@@ -321,7 +321,8 @@ describe('Reader Settings UI (Stepped Sliders & Font Families)', () => {
     act(() => {
       root.render(
         React.createElement(ReaderView, {
-          documentId: sampleDoc.id,
+          position: { current: null },
+          showInstructions: true,
           blocks: processed,
           settings: {
             ...baseSettings,

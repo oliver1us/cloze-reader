@@ -1,13 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Eye, HelpCircle, Check, X } from 'lucide-react';
+import { useLanguage } from '../i18n';
 import {
   BlankAttemptState,
   ClozeAnswerMode,
   ClozeBlankToken,
+  SupportedLanguage,
 } from '../types/reader';
 
 interface ClozeBlankProps {
   token: ClozeBlankToken;
+  textLanguage: SupportedLanguage;
   answerMode: ClozeAnswerMode;
   attempt: BlankAttemptState;
   isActive: boolean;
@@ -29,6 +32,7 @@ const DEFAULT_ATTEMPT: BlankAttemptState = {
 
 export const ClozeBlank: React.FC<ClozeBlankProps> = ({
   token,
+  textLanguage,
   answerMode,
   attempt = DEFAULT_ATTEMPT,
   isActive,
@@ -40,6 +44,7 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
   onToggleHint,
   onReveal,
 }) => {
+  const { t, locale } = useLanguage();
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const toolsRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -133,7 +138,7 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
       viewport?.removeEventListener('resize', place);
       viewport?.removeEventListener('scroll', place);
     };
-  }, [isActive, answerMode, attempt.usedHint, attempt.status]);
+  }, [isActive, answerMode, attempt.usedHint, attempt.status, locale]);
 
   if (isResolved) {
     const correct = attempt.status === 'correct';
@@ -141,9 +146,8 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
       <span
         className={`cloze-resolved ${correct ? 'cloze-resolved--correct' : 'cloze-resolved--revealed'}`}
         data-new={!initiallyResolved.current}
-        title={correct ? 'Correcto' : 'Respuesta revelada'}
       >
-        <span className="sr-only" lang="es">{correct ? 'Correcto: ' : 'Revelado: '}</span>
+        <span className="sr-only" lang={locale}>{correct ? t.correct : t.revealed}: </span>
         {token.answer}
       </span>
     );
@@ -162,9 +166,8 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
           aria-haspopup="dialog"
           onClick={() => (isActive ? onDeactivate() : onActivate(token.id))}
           aria-expanded={isActive}
-          aria-label={attempt.status === 'incorrect'
-            ? `Incorrecto: ${attempt.value}. Volver a intentar`
-            : 'Completar hueco con opción múltiple'}
+          lang={locale}
+          aria-label={attempt.status === 'incorrect' ? t.retry(attempt.value) : t.chooseBlank}
         >
           {attempt.status === 'incorrect' && attempt.value ? (
             <span className="cloze-mc-trigger__wrong">
@@ -178,34 +181,33 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
         </button>
 
         {isActive && (
-          <span className="cloze-popover" role="dialog" aria-label="Opciones para completar" ref={toolsRef}>
+          <span className="cloze-popover" role="dialog" lang={locale} aria-label={t.options} ref={toolsRef}>
             <span className="cloze-popover__header">
-              <span className="cloze-popover__badge">{formatCategoryLabel(token.category)}</span>
+              <span className="cloze-popover__badge">{t.categories[token.category]}</span>
               <span className="cloze-popover__actions">
                 <button
                   type="button"
                   className="cloze-icon-btn"
-                  title="Mostrar pista"
+                  aria-pressed={attempt.usedHint}
                   onClick={() => onToggleHint(token.id)}
                 >
-                  <HelpCircle size={14} />
+                  {t.hint}
                 </button>
                 <button
                   type="button"
                   className="cloze-icon-btn"
-                  title="Revelar respuesta"
                   onClick={() => onReveal(token)}
                 >
-                  <Eye size={14} />
+                  {t.reveal}
                 </button>
               </span>
             </span>
 
             {attempt.usedHint && (
-              <span className="cloze-popover__hint">Pista: {token.hint}</span>
+              <span className="cloze-popover__hint">{t.hint}: {token.hint}</span>
             )}
 
-            <span className="cloze-popover__grid">
+            <span className="cloze-popover__grid" lang={textLanguage}>
               {token.options.map((opt, idx) => {
                 const isWrongLastPick = attempt.status === 'incorrect' && attempt.value === opt;
                 return (
@@ -243,7 +245,7 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
         aria-invalid={attempt.status === 'incorrect'}
         className="cloze-typing-input"
         placeholder={attempt.usedHint ? token.hint : '…'}
-        aria-label="Escribe la palabra faltante"
+        aria-label={t.typeBlank}
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
@@ -258,50 +260,32 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
         }}
       />
       {isActive && (
-        <span className="cloze-typing-tools" ref={toolsRef} role="group" aria-label="Ayuda y comprobación"
+        <span className="cloze-typing-tools" ref={toolsRef} role="group" lang={locale} aria-label={t.tools}
           onMouseDown={(e) => e.preventDefault()}>
           <button
             type="button"
             className="cloze-mini-btn cloze-mini-btn--check"
-            title="Comprobar (Enter)"
             onClick={() => onSubmitTyped(token)}
           >
-            <Check size={13} />
+            <Check size={13} />{t.check}
           </button>
           <button
             type="button"
             className="cloze-mini-btn"
-            title="Ver pista"
+            aria-pressed={attempt.usedHint}
             onClick={() => onToggleHint(token.id)}
           >
-            <HelpCircle size={13} />
+            <HelpCircle size={13} />{t.hint}
           </button>
           <button
             type="button"
             className="cloze-mini-btn"
-            title="Revelar palabra"
             onClick={() => onReveal(token)}
           >
-            <Eye size={13} />
+            <Eye size={13} />{t.reveal}
           </button>
         </span>
       )}
     </span>
   );
 };
-
-function formatCategoryLabel(category: ClozeBlankToken['category']): string {
-  switch (category) {
-    case 'discourse':
-      return 'Conector';
-    case 'conjunction':
-      return 'Conjunción';
-    case 'preposition':
-      return 'Preposición';
-    case 'manual':
-      return 'Hueco manual';
-    case 'nth-word':
-    default:
-      return 'Vocabulario';
-  }
-}

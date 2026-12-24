@@ -6,7 +6,7 @@ description: Architecture, current capabilities, workflows, and security convent
 
 ## Project Overview
 
-**ClozeReader** is a client-side, multilingual interactive text reader with **Clozemaster-style** fill-in-the-blank exercises, built with **React 18 + Vite 6 + TypeScript** and packaged for hardened container deployment with **Nginx (unprivileged)** via Docker / Podman Compose.
+**ClozeReader** is a client-side, multilingual interactive text reader with fill-in-the-blank exercises, built with **React 18 + Vite 6 + TypeScript** and packaged for hardened container deployment with **Nginx (unprivileged)** via Docker / Podman Compose.
 
 All file parsing and cloze generation run locally in the browser with zero backend database or external API dependencies.
 
@@ -40,7 +40,7 @@ All file parsing and cloze generation run locally in the browser with zero backe
 
 ### 3. Interactive Reader & Exercise Modes (`src/components/`)
 - **Navigation Modes**:
-  - Sticky `Páginas / Continuo` and `Opciones / Escribir` controls remain available on small screens. Changing layout keeps the current paragraph in view, and switching either mode preserves attempts and stats.
+  - Sticky `Pages / Infinite scroll` and `Multiple choice / Type answer` controls remain available on small screens. Changing layout keeps the current paragraph in view, and switching either mode preserves attempts and stats.
   - **Pagination** (`layoutMode: 'pagination'`): Configurable blocks per page (`4`, `6`, `10`, `15`), top/bottom page controls, range slider jump, and `ArrowLeft` / `ArrowRight` keyboard navigation when not focused in an input.
   - **Infinite Scroll** (`layoutMode: 'infinite-scroll'`): Progressive batch rendering via `IntersectionObserver` (`+10` blocks per scroll trigger) with manual load-more fallback and scroll-to-top button.
 - **Answer Modes**:
@@ -135,7 +135,8 @@ curl -i http://127.0.0.1:8080/healthz
    - Extend `SupportedLanguage` in `src/types/reader.ts`.
    - Add lexicon tiers (`discourse`, `conjunctions`, `prepositions`, `fallbackVocab`) in `src/cloze/connectors.ts`.
    - Add detection markers/signals in `src/cloze/languageDetector.ts` and unit tests in `src/__tests__/clozeAndParsers.test.ts`.
-   - Add display label and TTS locale in `src/components/ReaderToolbar.tsx` and `src/components/ReaderView.tsx` (plus an optional preset in `src/data/sampleTexts.ts`).
+   - Add display labels in `src/i18n/locales/` and a TTS locale in `src/components/ReaderView.tsx` (plus an optional preset in `src/data/sampleTexts.ts`).
+   - Interface language is independent of text language. To add a UI translation, implement `Messages` in `src/i18n/locales/` and register it in `src/i18n/index.tsx`. The default UI language is English.
 3. **Preserving container & CSP hardening**:
    - Do not remove `read_only: true`, `USER 101:101`, `cap_drop: [ALL]`, or `no-new-privileges:true` in `compose.yml` / `Dockerfile`.
    - Any writable runtime path in Nginx must live under `/tmp`.

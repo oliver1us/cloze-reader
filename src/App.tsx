@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   BlankAttemptState,
   ClozeBlankToken,
@@ -8,8 +8,9 @@ import {
 } from './types/reader';
 import { checkBlankAnswer, processBlocksWithCloze } from './cloze/clozeEngine';
 import { DocumentLoader } from './components/DocumentLoader';
-import { ReaderToolbar } from './components/ReaderToolbar';
-import { ReaderView } from './components/ReaderView';
+import { ReaderToolbar, SessionStats } from './components/ReaderToolbar';
+import { ReaderView, type ReadingPosition } from './components/ReaderView';
+import { LanguageProvider } from './i18n';
 
 const SETTINGS_STORAGE_KEY = 'cloze-reader-settings-v1';
 
@@ -72,15 +73,33 @@ function loadInitialSettings(): ReaderSettings {
 }
 
 export const App: React.FC = () => {
+  return <LanguageProvider><ReaderApp /></LanguageProvider>;
+};
+
+function ReaderApp() {
   const [settings, setSettings] = useState<ReaderSettings>(loadInitialSettings);
   const [currentDoc, setCurrentDoc] = useState<ParsedDocument | null>(null);
   const [showLoader, setShowLoader] = useState(true);
+  const position = useRef<ReadingPosition | null>(null);
+  const scrollY = useRef(0);
+  const [showInstructions, setShowInstructions] = useState(true);
   const [attempts, setAttempts] = useState<Record<string, BlankAttemptState>>({});
   const [activeBlankId, setActiveBlankId] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
   const [totalChecks, setTotalChecks] = useState(0);
   const [correctChecks, setCorrectChecks] = useState(0);
   const [seedOffset, setSeedOffset] = useState(0);
+
+  useLayoutEffect(() => {
+    const top = showLoader ? 0 : scrollY.current;
+    if (window.scrollY !== top) window.scrollTo(0, top);
+  }, [showLoader]);
+
+  const openHome = () => {
+    scrollY.current = window.scrollY;
+    setActiveBlankId(null);
+    setShowLoader(true);
+  };
 
   useEffect(() => {
     try {
@@ -282,7 +301,7 @@ export const App: React.FC = () => {
       else if (st === 'revealed') revealedCount++;
     }
     const accuracy =
-      totalChecks > 0 ? Math.round((correctChecks / totalChecks) * 100) : 100;
+      totalChecks > 0 ? Math.round((correctChecks / totalChecks) * 100) : null;
 
     return {
       totalBlanks: orderedBlankIds.length,
@@ -298,11 +317,17 @@ export const App: React.FC = () => {
       {showLoader || !currentDoc ? (
         <DocumentLoader
           onDocumentReady={(doc) => {
+            position.current = null;
+            scrollY.current = 0;
+            setShowInstructions(true);
             setCurrentDoc(doc);
             setShowLoader(false);
           }}
-          hasActiveDocument={Boolean(currentDoc)}
-          onCancel={() => setShowLoader(false)}
+          activeDocument={currentDoc}
+          position={position.current}
+          settings={settings}
+          onThemeChange={theme => updateSettings({ theme })}
+          onResume={() => setShowLoader(false)}
         />
       ) : (
         <>
@@ -312,33 +337,36 @@ export const App: React.FC = () => {
             settings={settings}
             onUpdateSettings={updateSettings}
             stats={stats}
-            onOpenLoader={() => setShowLoader(true)}
+            onOpenLoader={openHome}
             onResetAnswers={handleResetAnswers}
             onRegenerateBlanks={() => setSeedOffset((s) => s + 1)}
           />
 
           <div className="reader-stage">
+            <SessionStats stats={stats} />
             <ReaderView
-              documentId={currentDoc.id}
+              key={currentDoc.id}
+              position={position}
+              showInstructions={showInstructions}
               blocks={processedBlocks}
               settings={settings}
               effectiveLanguage={effectiveLanguage}
               attempts={attempts}
               activeBlankId={activeBlankId}
-              onActivateBlank={setActiveBlankId}
+              onActivateBlank={id => { setShowInstructions(false); setActiveBlankId(id); }}
               onDeactivateBlank={() => setActiveBlankId(null)}
               onSelectOption={checkAnswer}
               onTypeChange={handleTypeChange}
               onSubmitTyped={handleSubmitTyped}
               onToggleHint={handleToggleHint}
               onRevealBlank={handleRevealBlank}
-              onRevealBatch={handleRevealBatch}
+              onRevealBatch={blanks => { setShowInstructions(false); handleRevealBatch(blanks); }}
             />
           </div>
         </>
       )}
     </div>
   );
-};
+}
 
 export default App;

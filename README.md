@@ -4,6 +4,8 @@ Lector interactivo multilingüe (**Inglés, Español y Portugués**) con ejercic
 
 ## Características principales
 
+- **Interfaz en inglés, español y portugués**: el inglés es el idioma inicial. Puedes cambiarlo desde el inicio o los ajustes del lector. La elección se guarda en el navegador y es independiente del idioma del texto.
+- **Continuar leyendo**: al volver al inicio puedes retomar la lectura en la misma posición, con tus respuestas y estadísticas, hasta que abras otro texto o recargues la página.
 - **Entrada flexible de lecturas**:
   - Subida de archivos `.txt`, `.md`, `.pdf` y `.epub` (procesados 100% en el navegador).
   - Pegado directo de texto o Markdown (con soporte adicional para huecos manuales usando `{{palabra}}`).
@@ -11,7 +13,7 @@ Lector interactivo multilingüe (**Inglés, Español y Portugués**) con ejercic
 - **Modos de navegación del Reader**:
   - **Paginación** (con tamaño de página configurable, salto rápido y navegación con flechas `←` / `→`).
   - **Scroll infinito** (carga progresiva automática mediante `IntersectionObserver`).
-- **Mecánica estilo Clozemaster**:
+- **Ejercicios para completar huecos**:
   - **Opción múltiple (4 opciones)** con distractores de la misma categoría gramatical, atajos numéricos `1`–`4` y avance automático al siguiente hueco.
   - **Modo escritura** con validación instantánea, pistas enmascaradas, opción para ignorar tildes y botón de revelar.
   - Detección automática de idioma (`EN` / `ES` / `PT`) y selección del tipo de hueco: conectores completos, solo conectores discursivos, preposiciones/conjunciones o cada $N$ palabras.

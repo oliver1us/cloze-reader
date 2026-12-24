@@ -1,88 +1,62 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
-  Upload,
-  FileText,
-  ClipboardPaste,
-  Sparkles,
-  AlertCircle,
-  Loader2,
-  BookOpen,
+  AlertCircle, ArrowRight, BookOpen, Bookmark, ChevronDown, ClipboardPaste,
+  Globe, Loader2, LockKeyhole, Moon, Sun, SunDim, Upload,
 } from 'lucide-react';
-import { ParsedDocument } from '../types/reader';
+import type { ParsedDocument, ReaderSettings, ReaderTheme } from '../types/reader';
+import type { ReadingPosition } from './ReaderView';
 import {
-  buildParsedDocument,
-  parseMarkdownToBlocks,
-  parsePastedContent,
-  parseUploadedFile,
+  buildParsedDocument, parseMarkdownToBlocks, parsePastedContent, parseUploadedFile,
+  UnsupportedFormatError,
 } from '../parsers';
-import { SAMPLE_DOCUMENTS, SampleDocumentPreset } from '../data/sampleTexts';
+import { SAMPLE_DOCUMENTS, type SampleDocumentPreset } from '../data/sampleTexts';
+import { LanguageSelect, useLanguage } from '../i18n';
 
 interface DocumentLoaderProps {
   onDocumentReady: (doc: ParsedDocument) => void;
-  hasActiveDocument?: boolean;
-  onCancel?: () => void;
+  activeDocument: ParsedDocument | null;
+  position: ReadingPosition | null;
+  settings: ReaderSettings;
+  onThemeChange: (theme: ReaderTheme) => void;
+  onResume: () => void;
 }
 
-export const DocumentLoader: React.FC<DocumentLoaderProps> = ({
-  onDocumentReady,
-  hasActiveDocument = false,
-  onCancel,
-}) => {
+export function DocumentLoader({
+  onDocumentReady, activeDocument, position, settings, onThemeChange, onResume,
+}: DocumentLoaderProps) {
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'upload' | 'paste'>('upload');
   const [pastedTitle, setPastedTitle] = useState('');
   const [pastedText, setPastedText] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
+  const [error, setError] = useState<keyof typeof t.errors | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const ThemeIcon = { light: Sun, dark: Moon, sepia: SunDim }[settings.theme];
 
   const handleFile = async (file: File) => {
-    setErrorMsg(null);
+    if (isLoading) return;
+    setError(null);
     setIsLoading(true);
     try {
       const parsed = await parseUploadedFile(file);
-      if (parsed.blocks.length === 0) {
-        throw new Error(
-          'No se encontró texto legible en el archivo. Verifica que el PDF o EPUB contenga texto seleccionable.'
-        );
-      }
-      onDocumentReady(parsed);
+      if (!parsed.blocks.length) setError('unreadable');
+      else onDocumentReady(parsed);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Ocurrió un error al procesar el archivo.';
-      setErrorMsg(message);
+      setError(err instanceof UnsupportedFormatError ? 'unsupported' : 'failed');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      void handleFile(file);
-    }
-  };
-
-  const handlePasteSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    if (!pastedText.trim()) {
-      setErrorMsg('Pega o escribe algún texto antes de comenzar la lectura.');
-      return;
-    }
+  const handlePasteSubmit = (event: FormEvent) => {
+    event.preventDefault();
     const doc = parsePastedContent(pastedText, pastedTitle);
-    if (doc.blocks.length === 0) {
-      setErrorMsg('No se pudo extraer ningún párrafo del texto ingresado.');
-      return;
-    }
-    onDocumentReady(doc);
+    if (doc.blocks.length === 0) setError('empty');
+    else onDocumentReady(doc);
   };
 
   const handleLoadSample = (sample: SampleDocumentPreset) => {
-    setErrorMsg(null);
     const blocks = parseMarkdownToBlocks(sample.markdown, sample.id);
     const doc = buildParsedDocument(sample.title, 'sample', blocks);
     doc.detectedLanguage = sample.language;
@@ -90,177 +64,118 @@ export const DocumentLoader: React.FC<DocumentLoaderProps> = ({
   };
 
   return (
-    <div className="loader-container">
-      <div className="loader-hero">
-        <div className="loader-brand">
-          <span className="loader-brand__icon">
-            <BookOpen size={26} />
-          </span>
-          <div>
-            <h1 className="loader-brand__title">ClozeReader</h1>
-            <p className="loader-brand__subtitle">
-              Lector interactivo con huecos y conectores estilo Clozemaster (EN · ES · PT)
-            </p>
+    <>
+      <header className="home-header">
+        <div className="home-bar">
+          <div className="brand"><BookOpen size={23} />ClozeReader</div>
+          <div className="home-select">
+            <Globe size={16} /><LanguageSelect /><ChevronDown size={14} />
+          </div>
+          <div className="home-select">
+            <ThemeIcon size={17} />
+            <select aria-label={t.theme} value={settings.theme}
+              onChange={event => onThemeChange(event.target.value as ReaderTheme)}>
+              {(['light', 'sepia', 'dark'] as const).map(theme => (
+                <option key={theme} value={theme}>{t[theme]}</option>
+              ))}
+            </select>
+            <ChevronDown size={14} />
           </div>
         </div>
+      </header>
+      <main className="loader-container">
+        <h1>{t.heading}</h1>
+        <p className="loader-intro">{t.intro}</p>
 
-        {hasActiveDocument && onCancel && (
-          <button type="button" className="btn-secondary" onClick={onCancel}>
-            Volver al texto actual
+        {activeDocument && (
+          <button type="button" className="resume" onClick={onResume} disabled={isLoading}>
+            <Bookmark size={20} />
+            <span>
+              <strong dir="auto">{activeDocument.title || t.untitled}</strong>
+              <small>{settings.layoutMode === 'pagination'
+                ? t.page(position?.page ?? 1, Math.ceil(activeDocument.blocks.length / settings.blocksPerPage))
+                : t.words(activeDocument.wordCount)}</small>
+            </span>
+            {t.resume} <ArrowRight size={17} />
           </button>
         )}
-      </div>
 
-      <div className="loader-card">
-        <div className="loader-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'upload'}
-            className={`loader-tab ${activeTab === 'upload' ? 'is-active' : ''}`}
-            onClick={() => {
-              setActiveTab('upload');
-              setErrorMsg(null);
-            }}
-          >
-            <Upload size={17} />
-            <span>Subir archivo</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'paste'}
-            className={`loader-tab ${activeTab === 'paste' ? 'is-active' : ''}`}
-            onClick={() => {
-              setActiveTab('paste');
-              setErrorMsg(null);
-            }}
-          >
-            <ClipboardPaste size={17} />
-            <span>Pegar texto</span>
-          </button>
-        </div>
-
-        {errorMsg && (
-          <div className="loader-error" role="alert">
-            <AlertCircle size={18} />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
-        {activeTab === 'upload' ? (
-          <div
-            className={`dropzone ${isDragging ? 'is-dragging' : ''} ${
-              isLoading ? 'is-loading' : ''
-            }`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDrop}
-            onClick={() => !isLoading && fileInputRef.current?.click()}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".txt,.md,.markdown,.pdf,.epub,text/plain,text/markdown,application/pdf,application/epub+zip"
-              className="sr-only"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void handleFile(file);
-                e.target.value = '';
-              }}
-            />
-
-            {isLoading ? (
-              <div className="dropzone__content">
-                <Loader2 size={38} className="spin-icon" />
-                <p className="dropzone__title">Extrayendo texto y preparando capítulos…</p>
-                <p className="dropzone__hint">Procesando localmente en tu navegador</p>
-              </div>
-            ) : (
-              <div className="dropzone__content">
-                <div className="dropzone__icon-circle">
-                  <FileText size={30} />
-                </div>
-                <p className="dropzone__title">
-                  Arrastra tu archivo aquí o haz clic para seleccionarlo
-                </p>
-                <p className="dropzone__hint">
-                  Todo se procesa de forma local e instantánea
-                </p>
-                <div className="format-badges">
-                  <span className="format-badge">.TXT</span>
-                  <span className="format-badge">.MD</span>
-                  <span className="format-badge">.PDF</span>
-                  <span className="format-badge">.EPUB</span>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <form className="paste-form" onSubmit={handlePasteSubmit}>
-            <div className="form-group">
-              <label htmlFor="paste-title">Título opcional</label>
-              <input
-                id="paste-title"
-                type="text"
-                placeholder="Ej. Capítulo 1 — Mi artículo en inglés o portugués"
-                value={pastedTitle}
-                onChange={(e) => setPastedTitle(e.target.value)}
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="paste-textarea">
-                Texto o Markdown{' '}
-                <span className="label-tip">
-                  (Tip: también puedes encerrar palabras entre {'{{dobles llaves}}'} para forzar un
-                  hueco específico)
-                </span>
-              </label>
-              <textarea
-                id="paste-textarea"
-                rows={10}
-                placeholder="Pega aquí tu texto en inglés, español o portugués..."
-                value={pastedText}
-                onChange={(e) => setPastedText(e.target.value)}
-              />
-            </div>
-
-            <div className="paste-form__footer">
-              <span className="word-counter">
-                {pastedText.trim() ? pastedText.trim().split(/\s+/).length : 0} palabras
-              </span>
-              <button type="submit" className="btn-primary">
-                Abrir en el Cloze Reader
+        <section className="loader-card" aria-label={t.source}>
+          <div className="segmented-control loader-tabs" role="group" aria-label={t.source}>
+            {(['upload', 'paste'] as const).map(tab => (
+              <button type="button" key={tab} aria-pressed={activeTab === tab} disabled={isLoading}
+                onClick={() => { setActiveTab(tab); setError(null); }}>
+                {tab === 'upload' ? <Upload size={16} /> : <ClipboardPaste size={16} />}
+                {t[tab]}
               </button>
-            </div>
-          </form>
-        )}
-      </div>
+            ))}
+          </div>
+          {error && <p className="loader-error" role="alert"><AlertCircle size={16} />{t.errors[error]}</p>}
 
-      <section className="samples-section" aria-label="Textos de ejemplo">
-        <div className="samples-header">
-          <Sparkles size={16} />
-          <h2>O prueba al instante con una lectura de muestra</h2>
-        </div>
-        <div className="samples-grid">
-          {SAMPLE_DOCUMENTS.map((sample) => (
-            <button
-              key={sample.id}
-              type="button"
-              className="sample-card"
-              onClick={() => handleLoadSample(sample)}
-            >
-              <span className="sample-card__lang">{sample.languageLabel}</span>
-              <strong className="sample-card__title">{sample.title}</strong>
-              <span className="sample-card__desc">{sample.subtitle}</span>
+          {activeTab === 'upload' ? (
+            <>
+              <input ref={fileInputRef} type="file" hidden
+                accept=".txt,.md,.markdown,.pdf,.epub,text/plain,text/markdown,application/pdf,application/epub+zip"
+                onChange={event => {
+                  const file = event.target.files?.[0];
+                  if (file) void handleFile(file);
+                  event.target.value = '';
+                }}
+              />
+              <button type="button" className={`dropzone${isDragging ? ' is-dragging' : ''}`}
+                disabled={isLoading}
+                onDragOver={event => { event.preventDefault(); setIsDragging(true); }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={event => {
+                  event.preventDefault();
+                  setIsDragging(false);
+                  const file = event.dataTransfer.files[0];
+                  if (file) void handleFile(file);
+                }}
+                onClick={() => fileInputRef.current?.click()}>
+                {isLoading ? (
+                  <><Loader2 size={26} className="spin-icon" /><span role="status">{t.loading}</span></>
+                ) : (
+                  <>
+                    <Upload size={27} strokeWidth={1.6} />
+                    <span>{t.drop} <strong>{t.browse}</strong></span>
+                    <small>TXT · Markdown · PDF · EPUB</small>
+                  </>
+                )}
+              </button>
+            </>
+          ) : (
+            <form className="paste-form" onSubmit={handlePasteSubmit}>
+              <label>{t.optionalTitle}
+                <input type="text" dir="auto" value={pastedTitle}
+                  onChange={event => setPastedTitle(event.target.value)} />
+              </label>
+              <label>{t.text}
+                <textarea dir="auto" rows={7} placeholder={t.placeholder} value={pastedText}
+                  onChange={event => setPastedText(event.target.value)} />
+                <small>{t.manual}</small>
+              </label>
+              <div className="paste-form__footer">
+                <small>{t.words(pastedText.trim() ? pastedText.trim().split(/\s+/).length : 0)}</small>
+                <button type="submit" className="btn-primary">{t.open}<ArrowRight size={16} /></button>
+              </div>
+            </form>
+          )}
+          <p className="local-note"><LockKeyhole size={13} />{t.local}</p>
+        </section>
+
+        <section className="samples-section" aria-labelledby="sample-title">
+          <h2 id="sample-title">{t.samples}</h2>
+          {SAMPLE_DOCUMENTS.map(sample => (
+            <button key={sample.id} type="button" className="sample-card" disabled={isLoading}
+              onClick={() => handleLoadSample(sample)}>
+              <span>{t.languages[sample.language]}</span>
+              <strong lang={sample.language}>{sample.title}</strong>
+              <ArrowRight size={16} />
             </button>
           ))}
-        </div>
-      </section>
-    </div>
+        </section>
+      </main>
+    </>
   );
-};
+}

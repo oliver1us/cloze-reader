@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: cloze-reader:latest
+    # image: cloze-reader:latest
     container_name: cloze-reader
     restart: unless-stopped
 

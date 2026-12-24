@@ -7,9 +7,7 @@ import { parseEpubToBlocks } from './epubParser';
 
 export { parsePlainTextToBlocks, parseMarkdownToBlocks, parsePdfToBlocks, parseEpubToBlocks, countWords };
 
-function stripExtension(filename: string): string {
-  return filename.replace(/\.[^.]+$/, '').trim() || 'Documento sin título';
-}
+export class UnsupportedFormatError extends Error {}
 
 export function buildParsedDocument(
   title: string,
@@ -34,7 +32,7 @@ export function buildParsedDocument(
 
 export async function parseUploadedFile(file: File): Promise<ParsedDocument> {
   const lowerName = file.name.toLowerCase();
-  const baseTitle = stripExtension(file.name);
+  const baseTitle = file.name.replace(/\.[^.]+$/, '').trim();
 
   if (lowerName.endsWith('.md') || lowerName.endsWith('.markdown')) {
     const text = await file.text();
@@ -61,9 +59,7 @@ export async function parseUploadedFile(file: File): Promise<ParsedDocument> {
     return buildParsedDocument(title || baseTitle, 'epub', blocks);
   }
 
-  throw new Error(
-    `Formato de archivo no soportado (${file.name}). Usa archivos .txt, .md, .pdf o .epub.`
-  );
+  throw new UnsupportedFormatError(file.name);
 }
 
 export function parsePastedContent(rawText: string, customTitle?: string): ParsedDocument {
@@ -77,8 +73,7 @@ export function parsePastedContent(rawText: string, customTitle?: string): Parse
   const fallbackTitle =
     customTitle?.trim() ||
     firstHeading ||
-    (blocks[0]?.text.slice(0, 48) + (blocks[0] && blocks[0].text.length > 48 ? '…' : '')) ||
-    'Texto pegado';
+    (blocks[0] ? blocks[0].text.slice(0, 48) + (blocks[0].text.length > 48 ? '…' : '') : '');
 
   return buildParsedDocument(fallbackTitle, 'paste', blocks);
 }
