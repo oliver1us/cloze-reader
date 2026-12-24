@@ -1,6 +1,6 @@
 # ClozeReader (React + Vite + TypeScript)
 
-Lector interactivo multilingüe (**Inglés, Español y Portugués**) con ejercicios de completar huecos y conectores estilo **Clozemaster**.
+Lector interactivo multilingüe (**Inglés, Español y Portugués**) con ejercicios de completar huecos y conectores.
 
 ## Características principales
 
