@@ -1145,62 +1145,75 @@ textarea {
    CLOZE BLANKS (INLINE & POPOVER)
    ========================= */
 .cloze-resolved {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.22rem;
-  padding: 0.06rem 0.48rem;
-  margin: 0 0.12rem;
-  border-radius: 0.38rem;
-  font-weight: 600;
-  vertical-align: baseline;
+  text-decoration: underline 1px var(--accent);
+  text-underline-offset: 0.18em;
 }
 
-.cloze-resolved--correct {
-  background: var(--correct-bg);
-  color: var(--correct-text);
-  border: 1px solid var(--correct-border);
+@keyframes confirm-answer {
+  0%, 45% { background-color: var(--accent-soft); }
+  100% { background-color: transparent; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cloze-resolved--correct[data-new="true"] {
+    animation: confirm-answer 1.5s ease-out;
+  }
 }
 
 .cloze-resolved--revealed {
-  background: var(--revealed-bg);
-  color: var(--revealed-text);
-  border: 1px dashed var(--revealed-border);
+  text-decoration-style: dashed;
+  text-decoration-color: var(--text-muted);
 }
 
-.cloze-mc-wrapper {
+.cloze-mc-wrapper, .cloze-typing-wrapper {
   position: relative;
   display: inline-block;
-  margin: 0 0.16rem;
+  max-width: 100%;
   vertical-align: baseline;
+  line-height: 1.4;
+}
+
+.cloze-mc-trigger, .cloze-typing-input {
+  width: 100%;
+  font: inherit;
+  padding: 0 0.2em;
+  border-radius: 4px 4px 2px 2px;
+  border: none;
+  border-bottom: 1px solid var(--text-muted);
+  text-align: center;
+  background: color-mix(in srgb, var(--bg-muted) 68%, var(--bg-surface));
+  color: var(--text-primary);
+  scroll-margin-block: calc(var(--toolbar-height) + 1rem) 2rem;
 }
 
 .cloze-mc-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.08rem 0.6rem;
-  border-radius: 0.42rem;
-  border: 1.5px dashed var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-family: inherit;
-  font-size: 0.86em;
-  font-weight: 600;
-  line-height: 1.4;
   cursor: pointer;
-  transition: transform 0.1s ease, box-shadow 0.15s ease;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.cloze-mc-trigger:hover,
-.cloze-mc-trigger.is-active {
-  border-style: solid;
-  box-shadow: 0 0 0 3px var(--accent-soft);
+.cloze-mc-trigger__dots, .cloze-typing-input::placeholder { color: var(--text-muted); }
+.cloze-mc-trigger:hover, .cloze-typing-input:hover { background: var(--bg-muted); }
+
+.cloze-mc-trigger.is-active, .cloze-typing-input:focus {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: inset 0 -1px var(--accent);
 }
 
-.cloze-mc-trigger.is-incorrect {
+.cloze-mc-trigger.is-incorrect,
+.cloze-typing-wrapper.is-incorrect .cloze-typing-input {
   background: var(--wrong-bg);
   border-color: var(--wrong-text);
   color: var(--wrong-text);
+  box-shadow: none;
+  border-bottom-style: dashed;
+}
+
+.cloze-typing-wrapper.is-incorrect .cloze-typing-input {
+  text-decoration: underline wavy 1px;
+  text-underline-offset: 0.12em;
 }
 
 .cloze-mc-trigger__wrong {
@@ -1210,38 +1223,47 @@ textarea {
   text-decoration: line-through;
 }
 
-.cloze-popover {
+.cloze-popover, .cloze-typing-tools {
   position: absolute;
-  left: 50%;
-  top: calc(100% + 8px);
-  transform: translateX(-50%);
-  z-index: 50;
-  min-width: 270px;
-  max-width: 340px;
+  top: calc(100% + 6px);
+  z-index: 20;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--bg-elevated);
   border: 1px solid var(--border-color);
-  border-radius: 0.75rem;
-  padding: 0.7rem;
+  border-radius: 9px;
+  padding: 0.3rem;
   box-shadow: var(--shadow-lg);
   font-family: var(--font-sans);
   font-size: 0.86rem;
   line-height: 1.35;
   display: flex;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+.cloze-popover.is-above, .cloze-typing-tools.is-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.cloze-popover {
+  width: 264px;
   flex-direction: column;
-  gap: 0.55rem;
 }
 
 .cloze-popover__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding-left: 0.65rem;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 0.2rem;
 }
 
 .cloze-popover__badge {
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.8rem;
   color: var(--text-muted);
 }
 
@@ -1250,12 +1272,12 @@ textarea {
   gap: 0.25rem;
 }
 
-.cloze-icon-btn {
+.cloze-icon-btn, .cloze-mini-btn {
   border: none;
-  background: var(--bg-muted);
+  background: transparent;
   color: var(--text-secondary);
-  width: 26px;
-  height: 26px;
+  width: 36px;
+  height: 36px;
   border-radius: 0.35rem;
   display: inline-flex;
   align-items: center;
@@ -1263,8 +1285,9 @@ textarea {
   cursor: pointer;
 }
 
-.cloze-icon-btn:hover {
-  color: var(--accent);
+.cloze-icon-btn:hover, .cloze-mini-btn:hover {
+  background: var(--bg-muted);
+  color: var(--text-primary);
 }
 
 .cloze-popover__hint {
@@ -1278,8 +1301,8 @@ textarea {
 
 .cloze-popover__grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.38rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.1rem;
 }
 
 .cloze-option-btn {
@@ -1288,25 +1311,23 @@ textarea {
   gap: 0.55rem;
   width: 100%;
   text-align: left;
-  padding: 0.48rem 0.62rem;
-  border-radius: 0.48rem;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface);
+  padding: 0.55rem 0.45rem;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
   color: var(--text-primary);
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: 0.92rem;
+  font-weight: 400;
   cursor: pointer;
-  transition: border-color 0.12s ease, background 0.12s ease;
+  transition: background 0.12s ease;
 }
 
 .cloze-option-btn:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--bg-muted);
 }
 
 .cloze-option-btn.is-wrong {
   background: var(--wrong-bg);
-  border-color: var(--wrong-border);
   color: var(--wrong-text);
   text-decoration: line-through;
 }
@@ -1317,75 +1338,18 @@ textarea {
   justify-content: center;
   width: 20px;
   height: 20px;
-  border-radius: 4px;
-  background: var(--bg-muted);
   color: var(--text-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: 0.76rem;
+  font-weight: 400;
   flex-shrink: 0;
 }
 
-/* TYPING BLANK */
-.cloze-typing-wrapper {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  margin: 0 0.18rem;
-  vertical-align: baseline;
-}
-
-.cloze-typing-input {
-  border: none;
-  border-bottom: 2px solid var(--accent);
-  background: var(--accent-soft);
-  color: var(--text-primary);
-  border-radius: 0.32rem 0.32rem 0 0;
-  padding: 0.06rem 0.45rem;
-  font-family: inherit;
-  font-size: 0.88em;
-  font-weight: 600;
-  text-align: center;
-  outline: none;
-}
-
-.cloze-typing-wrapper.is-incorrect .cloze-typing-input {
-  background: var(--wrong-bg);
-  border-bottom-color: var(--wrong-text);
-  color: var(--wrong-text);
-}
-
 .cloze-typing-tools {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.18rem;
-  margin-left: 0.25rem;
-}
-
-.cloze-mini-btn {
-  width: 23px;
-  height: 23px;
-  border-radius: 4px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-}
-
-.cloze-mini-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  width: max-content;
+  padding: 0.15rem;
 }
 
 .cloze-mini-btn--check {
-  background: var(--accent);
-  color: #ffffff;
-  border-color: var(--accent);
-}
-
-.theme-dark .cloze-mini-btn--check {
-  color: #0f172a;
+  color: var(--accent);
+  background: var(--accent-soft);
 }

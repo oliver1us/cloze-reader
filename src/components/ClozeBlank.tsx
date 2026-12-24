@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Eye, HelpCircle, Check, X } from 'lucide-react';
 import {
   BlankAttemptState,
@@ -41,28 +41,39 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
   onReveal,
 }) => {
   const wrapperRef = useRef<HTMLSpanElement>(null);
+  const toolsRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const isResolved = attempt.status === 'correct' || attempt.status === 'revealed';
+  const initiallyResolved = useRef(isResolved);
+  useEffect(() => {
+    if (!isResolved) initiallyResolved.current = false;
+  }, [isResolved]);
 
   // Close popover when clicking outside
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isActive) return;
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: Event) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
         onDeactivate();
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
+    document.addEventListener('focusin', handleClickOutside);
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside);
+      document.removeEventListener('focusin', handleClickOutside);
+    };
   }, [isActive, onDeactivate]);
 
   // Keyboard shortcuts 1-4 when multiple-choice popover is open
   useEffect(() => {
-    if (!isActive || answerMode !== 'multiple-choice' || isResolved) return;
+    if (!isActive || isResolved) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (['1', '2', '3', '4'].includes(e.key)) {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (answerMode === 'multiple-choice' && ['1', '2', '3', '4'].includes(e.key)) {
         const idx = Number(e.key) - 1;
         if (token.options[idx]) {
           e.preventDefault();
@@ -70,6 +81,8 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
         }
       } else if (e.key === 'Escape') {
         e.preventDefault();
+        triggerRef.current?.focus();
+        inputRef.current?.blur();
         onDeactivate();
       }
     };
@@ -78,44 +91,80 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isActive, answerMode, isResolved, token, onSelectOption, onDeactivate]);
 
-  useEffect(() => {
-    if (isActive && answerMode === 'typing' && !isResolved) {
-      inputRef.current?.focus();
-    }
+  useLayoutEffect(() => {
+    if (!isActive || isResolved) return;
+    const control = inputRef.current ?? triggerRef.current;
+    control?.focus({ preventScroll: true });
+    control?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [isActive, answerMode, isResolved]);
 
+  // Keep the tools outside the line box, including near the viewport edges
+  // and when the mobile keyboard changes the available space.
+  useLayoutEffect(() => {
+    const wrapper = wrapperRef.current;
+    const tools = toolsRef.current;
+    if (!isActive || !wrapper || !tools) return;
+    const viewport = window.visualViewport;
+    const toolbar = document.querySelector('.reader-toolbar');
+    const place = () => {
+      const rect = wrapper.getBoundingClientRect();
+      const left = viewport?.offsetLeft ?? 0;
+      const top = viewport?.offsetTop ?? 0;
+      const width = viewport?.width ?? window.innerWidth;
+      const bottom = top + (viewport?.height ?? window.innerHeight);
+      const above = rect.top - Math.max(top, toolbar?.getBoundingClientRect().bottom ?? 0) - 12;
+      const below = bottom - rect.bottom - 12;
+      tools.style.maxWidth = `${width - 20}px`;
+      const x = Math.max(10, Math.min(rect.left - left + (rect.width - tools.offsetWidth) / 2,
+        width - tools.offsetWidth - 10));
+      tools.style.left = `${left + x - rect.left}px`;
+      const flip = below < tools.scrollHeight + 2 && above > below;
+      tools.style.maxHeight = `${Math.max(48, flip ? above : below)}px`;
+      tools.classList.toggle('is-above', flip);
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place);
+    viewport?.addEventListener('resize', place);
+    viewport?.addEventListener('scroll', place);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place);
+      viewport?.removeEventListener('resize', place);
+      viewport?.removeEventListener('scroll', place);
+    };
+  }, [isActive, answerMode, attempt.usedHint, attempt.status]);
+
   if (isResolved) {
+    const correct = attempt.status === 'correct';
     return (
       <span
-        className={`cloze-resolved ${
-          attempt.status === 'correct' ? 'cloze-resolved--correct' : 'cloze-resolved--revealed'
-        }`}
-        title={
-          attempt.status === 'correct'
-            ? `Correcto (${token.category})`
-            : `Revelado: ${token.answer}`
-        }
+        className={`cloze-resolved ${correct ? 'cloze-resolved--correct' : 'cloze-resolved--revealed'}`}
+        data-new={!initiallyResolved.current}
+        title={correct ? 'Correcto' : 'Respuesta revelada'}
       >
-        <span className="cloze-resolved__text">{token.answer}</span>
-        {attempt.status === 'correct' && <Check size={13} className="cloze-resolved__icon" />}
+        <span className="sr-only" lang="es">{correct ? 'Correcto: ' : 'Revelado: '}</span>
+        {token.answer}
       </span>
     );
   }
 
-  // MULTIPLE CHOICE MODE
+  const width = `${Math.max(6, Math.min(token.answer.length + 3, 22))}ch`;
   if (answerMode === 'multiple-choice') {
-    const minWidthCh = Math.max(7, Math.min(token.answer.length + 2, 18));
     return (
-      <span className="cloze-mc-wrapper" ref={wrapperRef}>
+      <span className="cloze-mc-wrapper" ref={wrapperRef} style={{ width }}>
         <button
+          ref={triggerRef}
           type="button"
           className={`cloze-mc-trigger ${isActive ? 'is-active' : ''} ${
             attempt.status === 'incorrect' ? 'is-incorrect' : ''
           }`}
-          style={{ minWidth: `${minWidthCh}ch` }}
+          aria-haspopup="dialog"
           onClick={() => (isActive ? onDeactivate() : onActivate(token.id))}
           aria-expanded={isActive}
-          aria-label="Completar hueco con opción múltiple"
+          aria-label={attempt.status === 'incorrect'
+            ? `Incorrecto: ${attempt.value}. Volver a intentar`
+            : 'Completar hueco con opción múltiple'}
         >
           {attempt.status === 'incorrect' && attempt.value ? (
             <span className="cloze-mc-trigger__wrong">
@@ -123,13 +172,13 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
             </span>
           ) : (
             <span className="cloze-mc-trigger__dots">
-              {attempt.usedHint ? token.hint : '• • •'}
+              {attempt.usedHint ? token.hint : '…'}
             </span>
           )}
         </button>
 
         {isActive && (
-          <span className="cloze-popover" role="dialog" aria-label="Opciones para completar">
+          <span className="cloze-popover" role="dialog" aria-label="Opciones para completar" ref={toolsRef}>
             <span className="cloze-popover__header">
               <span className="cloze-popover__badge">{formatCategoryLabel(token.category)}</span>
               <span className="cloze-popover__actions">
@@ -158,8 +207,7 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
 
             <span className="cloze-popover__grid">
               {token.options.map((opt, idx) => {
-                const isWrongLastPick =
-                  attempt.status === 'incorrect' && attempt.value === opt;
+                const isWrongLastPick = attempt.status === 'incorrect' && attempt.value === opt;
                 return (
                   <button
                     key={`${token.id}-opt-${idx}`}
@@ -180,20 +228,19 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
   }
 
   // TYPING MODE
-  const inputWidthCh = Math.max(8, Math.min(token.answer.length + 3, 24));
-
   return (
     <span
       className={`cloze-typing-wrapper ${isActive ? 'is-active' : ''} ${
         attempt.status === 'incorrect' ? 'is-incorrect' : ''
       }`}
       ref={wrapperRef}
+      style={{ width }}
     >
       <input
         ref={inputRef}
         type="text"
         value={attempt.value}
-        style={{ width: `${inputWidthCh}ch` }}
+        aria-invalid={attempt.status === 'incorrect'}
         className="cloze-typing-input"
         placeholder={attempt.usedHint ? token.hint : '…'}
         aria-label="Escribe la palabra faltante"
@@ -201,27 +248,23 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
         autoCorrect="off"
         spellCheck={false}
         onFocus={() => onActivate(token.id)}
+        onClick={() => onActivate(token.id)}
         onChange={(e) => onTypeChange(token.id, e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
             onSubmitTyped(token);
-          } else if (e.key === 'Escape') {
-            inputRef.current?.blur();
-            onDeactivate();
           }
         }}
       />
       {isActive && (
-        <span className="cloze-typing-tools">
+        <span className="cloze-typing-tools" ref={toolsRef} role="group" aria-label="Ayuda y comprobación"
+          onMouseDown={(e) => e.preventDefault()}>
           <button
             type="button"
             className="cloze-mini-btn cloze-mini-btn--check"
             title="Comprobar (Enter)"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onSubmitTyped(token);
-            }}
+            onClick={() => onSubmitTyped(token)}
           >
             <Check size={13} />
           </button>
@@ -229,10 +272,7 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
             type="button"
             className="cloze-mini-btn"
             title="Ver pista"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onToggleHint(token.id);
-            }}
+            onClick={() => onToggleHint(token.id)}
           >
             <HelpCircle size={13} />
           </button>
@@ -240,10 +280,7 @@ export const ClozeBlank: React.FC<ClozeBlankProps> = ({
             type="button"
             className="cloze-mini-btn"
             title="Revelar palabra"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              onReveal(token);
-            }}
+            onClick={() => onReveal(token)}
           >
             <Eye size={13} />
           </button>

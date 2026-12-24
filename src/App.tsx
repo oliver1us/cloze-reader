@@ -91,6 +91,7 @@ export const App: React.FC = () => {
   }, [settings]);
 
   const updateSettings = useCallback((patch: Partial<ReaderSettings>) => {
+    if (patch.layoutMode || patch.answerMode) setActiveBlankId(null);
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
@@ -146,7 +147,7 @@ export const App: React.FC = () => {
   ]);
 
   const advanceToNextBlank = useCallback(
-    (justCompletedId: string, updatedAttempts: Record<string, BlankAttemptState>) => {
+    (justCompletedId: string) => {
       const currentIdx = orderedBlankIds.indexOf(justCompletedId);
       if (currentIdx === -1) {
         setActiveBlankId(null);
@@ -154,52 +155,36 @@ export const App: React.FC = () => {
       }
       for (let i = currentIdx + 1; i < orderedBlankIds.length; i++) {
         const candidateId = orderedBlankIds[i];
-        const st = updatedAttempts[candidateId]?.status;
+        const st = attempts[candidateId]?.status;
         if (st !== 'correct' && st !== 'revealed') {
-          // Only auto-open next if it is already rendered in the DOM (current page / scroll window)
           setActiveBlankId(candidateId);
           return;
         }
       }
       setActiveBlankId(null);
     },
-    [orderedBlankIds]
+    [orderedBlankIds, attempts]
   );
 
-  const handleSelectOption = useCallback(
-    (blank: ClozeBlankToken, chosen: string) => {
-      const isRight = checkBlankAnswer(chosen, blank.answer, false);
+  const checkAnswer = useCallback(
+    (blank: ClozeBlankToken, chosen: string, ignoreAccents = false) => {
+      const isRight = checkBlankAnswer(chosen, blank.answer, ignoreAccents);
       setTotalChecks((n) => n + 1);
-
+      setAttempts((prev) => ({
+        ...prev,
+        [blank.id]: {
+          value: isRight ? blank.answer : chosen,
+          status: isRight ? 'correct' : 'incorrect',
+          attempts: (prev[blank.id]?.attempts ?? 0) + 1,
+          usedHint: prev[blank.id]?.usedHint ?? false,
+        },
+      }));
       if (isRight) {
         setCorrectChecks((n) => n + 1);
         setStreak((s) => s + 1);
-        setAttempts((prev) => {
-          const current = prev[blank.id];
-          const nextState: BlankAttemptState = {
-            value: blank.answer,
-            status: 'correct',
-            attempts: (current?.attempts ?? 0) + 1,
-            usedHint: current?.usedHint ?? false,
-          };
-          const merged = { ...prev, [blank.id]: nextState };
-          setTimeout(() => advanceToNextBlank(blank.id, merged), 90);
-          return merged;
-        });
+        advanceToNextBlank(blank.id);
       } else {
         setStreak(0);
-        setAttempts((prev) => {
-          const current = prev[blank.id];
-          return {
-            ...prev,
-            [blank.id]: {
-              value: chosen,
-              status: 'incorrect',
-              attempts: (current?.attempts ?? 0) + 1,
-              usedHint: current?.usedHint ?? false,
-            },
-          };
-        });
       }
     },
     [advanceToNextBlank]
@@ -225,43 +210,9 @@ export const App: React.FC = () => {
       const typedValue = attempts[blank.id]?.value ?? '';
       if (!typedValue.trim()) return;
 
-      const isRight = checkBlankAnswer(typedValue, blank.answer, settings.ignoreAccents);
-      setTotalChecks((n) => n + 1);
-
-      if (isRight) {
-        setCorrectChecks((n) => n + 1);
-        setStreak((s) => s + 1);
-        setAttempts((prev) => {
-          const current = prev[blank.id];
-          const merged: Record<string, BlankAttemptState> = {
-            ...prev,
-            [blank.id]: {
-              value: blank.answer,
-              status: 'correct',
-              attempts: (current?.attempts ?? 0) + 1,
-              usedHint: current?.usedHint ?? false,
-            },
-          };
-          setTimeout(() => advanceToNextBlank(blank.id, merged), 60);
-          return merged;
-        });
-      } else {
-        setStreak(0);
-        setAttempts((prev) => {
-          const current = prev[blank.id];
-          return {
-            ...prev,
-            [blank.id]: {
-              value: typedValue,
-              status: 'incorrect',
-              attempts: (current?.attempts ?? 0) + 1,
-              usedHint: current?.usedHint ?? false,
-            },
-          };
-        });
-      }
+      checkAnswer(blank, typedValue, settings.ignoreAccents);
     },
-    [attempts, settings.ignoreAccents, advanceToNextBlank]
+    [attempts, settings.ignoreAccents, checkAnswer]
   );
 
   const handleToggleHint = useCallback((blankId: string) => {
@@ -282,20 +233,16 @@ export const App: React.FC = () => {
   const handleRevealBlank = useCallback(
     (blank: ClozeBlankToken) => {
       setStreak(0);
-      setAttempts((prev) => {
-        const current = prev[blank.id];
-        const merged: Record<string, BlankAttemptState> = {
-          ...prev,
-          [blank.id]: {
-            value: blank.answer,
-            status: 'revealed',
-            attempts: current?.attempts ?? 0,
-            usedHint: true,
-          },
-        };
-        setTimeout(() => advanceToNextBlank(blank.id, merged), 80);
-        return merged;
-      });
+      setAttempts((prev) => ({
+        ...prev,
+        [blank.id]: {
+          value: blank.answer,
+          status: 'revealed',
+          attempts: prev[blank.id]?.attempts ?? 0,
+          usedHint: true,
+        },
+      }));
+      advanceToNextBlank(blank.id);
     },
     [advanceToNextBlank]
   );
@@ -380,7 +327,7 @@ export const App: React.FC = () => {
               activeBlankId={activeBlankId}
               onActivateBlank={setActiveBlankId}
               onDeactivateBlank={() => setActiveBlankId(null)}
-              onSelectOption={handleSelectOption}
+              onSelectOption={checkAnswer}
               onTypeChange={handleTypeChange}
               onSubmitTyped={handleSubmitTyped}
               onToggleHint={handleToggleHint}
