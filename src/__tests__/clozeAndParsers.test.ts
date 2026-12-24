@@ -222,7 +222,7 @@ describe('Reader Settings UI (Stepped Sliders & Font Families)', () => {
     wordCount: 5,
   };
 
-  it('renders effort-style stepped sliders for density, font size, and line width plus font family selector', () => {
+  it('keeps quick modes visible and offers stepped controls, density and font previews in the drawer', () => {
     const patches: Array<Partial<ReaderSettings>> = [];
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -249,23 +249,26 @@ describe('Reader Settings UI (Stepped Sliders & Font Families)', () => {
       );
     });
 
-    // Open settings drawer
+    const click = (button: HTMLButtonElement) => act(() => button.click());
+    const switches = container.querySelectorAll<HTMLButtonElement>('.reader-toolbar__center button');
+    expect(Array.from(switches, b => b.textContent)).toEqual(['Páginas', 'Continuo', 'Opciones', 'Escribir']);
+    click(switches[1]);
+    click(switches[3]);
+    expect(patches).toContainEqual({ layoutMode: 'infinite-scroll' });
+    expect(patches).toContainEqual({ answerMode: 'typing' });
+
     const settingsBtn = container.querySelector('.btn-settings') as HTMLButtonElement;
     expect(settingsBtn).not.toBeNull();
     act(() => {
       settingsBtn.click();
     });
 
-    // Verify all 3 stepped sliders and their active detail badges render
-    const densitySlider = container.querySelector('#slider-density') as HTMLInputElement;
     const fontSizeSlider = container.querySelector('#slider-font-size') as HTMLInputElement;
     const lineWidthSlider = container.querySelector('#slider-line-width') as HTMLInputElement;
-    expect(densitySlider).not.toBeNull();
     expect(fontSizeSlider).not.toBeNull();
     expect(lineWidthSlider).not.toBeNull();
-    expect(container.textContent).toContain('Media · Equilibrada');
-    expect(container.textContent).toContain('Medio · 18 px');
-    expect(container.textContent).toContain('Normal · 820 px');
+    expect(fontSizeSlider.getAttribute('aria-valuetext')).toBe('18 px');
+    expect(lineWidthSlider.getAttribute('aria-valuetext')).toBe('820 px');
 
     // Slide line width to index 3 ('xwide')
     const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
@@ -278,48 +281,24 @@ describe('Reader Settings UI (Stepped Sliders & Font Families)', () => {
     });
     expect(patches).toContainEqual({ lineWidth: 'xwide' });
 
-    // Click a stepped tick button directly ('Extra' -> fontSize: 'xl')
-    const tickButtons = Array.from(
-      container.querySelectorAll('.stepped-slider__tick')
-    ) as HTMLButtonElement[];
-    const extraTick = tickButtons.find((b) => b.textContent === 'Extra');
-    expect(extraTick).toBeDefined();
-    act(() => {
-      extraTick?.click();
-    });
-    expect(patches).toContainEqual({ fontSize: 'xl' });
-
-    // Click 'Alta' tick on density slider
-    const highDensityTick = tickButtons.find((b) => b.textContent === 'Alta');
-    expect(highDensityTick).toBeDefined();
-    act(() => {
-      highDensityTick?.click();
-    });
+    click(container.querySelector<HTMLButtonElement>('[aria-label="Aumentar tamaño"]')!);
+    expect(patches).toContainEqual({ fontSize: 'lg' });
+    click(container.querySelector<HTMLButtonElement>('[aria-label="Reducir ancho"]')!);
+    expect(patches).toContainEqual({ lineWidth: 'narrow' });
+    const density = container.querySelectorAll<HTMLButtonElement>('[aria-labelledby="density-label"] button');
+    expect(density[1].getAttribute('aria-pressed')).toBe('true');
+    click(density[2]);
     expect(patches).toContainEqual({ density: 'high' });
 
-    // Verify all 5 font families exist and selecting Jost / Times New Roman dispatches fontFamily
-    const fontSelect = container.querySelector('#select-font-family') as HTMLSelectElement;
-    expect(fontSelect).not.toBeNull();
-    const optionValues = Array.from(fontSelect.options).map((o) => o.value);
-    expect(optionValues).toEqual([
-      'charter',
-      'helvetica',
-      'open-sans',
-      'times-new-roman',
-      'jost',
-    ]);
-
-    const nativeSelectSetter = Object.getOwnPropertyDescriptor(
-      HTMLSelectElement.prototype,
-      'value'
-    )?.set;
-    for (const family of ['helvetica', 'open-sans', 'times-new-roman', 'jost'] as const) {
-      act(() => {
-        nativeSelectSetter?.call(fontSelect, family);
-        fontSelect.dispatchEvent(new Event('change', { bubbles: true }));
-      });
+    const fonts = container.querySelectorAll<HTMLButtonElement>('.font-options button');
+    expect(fonts).toHaveLength(5);
+    for (const family of ['charter', 'helvetica', 'open-sans', 'times-new-roman', 'jost']) {
+      click(container.querySelector<HTMLButtonElement>(`.font-options .reader-font-${family}`)!);
       expect(patches).toContainEqual({ fontFamily: family });
     }
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(container.querySelector('.settings-drawer')).toBeNull();
+    expect(document.activeElement).toBe(settingsBtn);
 
     act(() => {
       root.unmount();

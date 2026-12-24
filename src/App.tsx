@@ -370,22 +370,24 @@ export const App: React.FC = () => {
             onRegenerateBlanks={() => setSeedOffset((s) => s + 1)}
           />
 
-          <ReaderView
-            documentId={currentDoc.id}
-            blocks={processedBlocks}
-            settings={settings}
-            effectiveLanguage={effectiveLanguage}
-            attempts={attempts}
-            activeBlankId={activeBlankId}
-            onActivateBlank={setActiveBlankId}
-            onDeactivateBlank={() => setActiveBlankId(null)}
-            onSelectOption={handleSelectOption}
-            onTypeChange={handleTypeChange}
-            onSubmitTyped={handleSubmitTyped}
-            onToggleHint={handleToggleHint}
-            onRevealBlank={handleRevealBlank}
-            onRevealBatch={handleRevealBatch}
-          />
+          <div className="reader-stage">
+            <ReaderView
+              documentId={currentDoc.id}
+              blocks={processedBlocks}
+              settings={settings}
+              effectiveLanguage={effectiveLanguage}
+              attempts={attempts}
+              activeBlankId={activeBlankId}
+              onActivateBlank={setActiveBlankId}
+              onDeactivateBlank={() => setActiveBlankId(null)}
+              onSelectOption={handleSelectOption}
+              onTypeChange={handleTypeChange}
+              onSubmitTyped={handleSubmitTyped}
+              onToggleHint={handleToggleHint}
+              onRevealBlank={handleRevealBlank}
+              onRevealBatch={handleRevealBatch}
+            />
+          </div>
         </>
       )}
     </div>
