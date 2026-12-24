@@ -23,17 +23,49 @@ const DEFAULT_SETTINGS: ReaderSettings = {
   everyN: 7,
   ignoreAccents: true,
   fontSize: 'md',
+  fontFamily: 'charter',
   lineWidth: 'normal',
   theme: 'light',
   enableAudioTTS: true,
 };
+
+const VALID_FONT_FAMILIES = new Set<ReaderSettings['fontFamily']>([
+  'charter',
+  'helvetica',
+  'open-sans',
+  'times-new-roman',
+  'jost',
+]);
+const VALID_LINE_WIDTHS = new Set<ReaderSettings['lineWidth']>([
+  'narrow',
+  'normal',
+  'wide',
+  'xwide',
+]);
+const VALID_FONT_SIZES = new Set<ReaderSettings['fontSize']>(['sm', 'md', 'lg', 'xl']);
+const VALID_DENSITIES = new Set<ReaderSettings['density']>(['low', 'medium', 'high']);
 
 function loadInitialSettings(): ReaderSettings {
   if (typeof window === 'undefined') return DEFAULT_SETTINGS;
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const parsed = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } as ReaderSettings;
+    return {
+      ...parsed,
+      fontFamily: VALID_FONT_FAMILIES.has(parsed.fontFamily)
+        ? parsed.fontFamily
+        : DEFAULT_SETTINGS.fontFamily,
+      lineWidth: VALID_LINE_WIDTHS.has(parsed.lineWidth)
+        ? parsed.lineWidth
+        : DEFAULT_SETTINGS.lineWidth,
+      fontSize: VALID_FONT_SIZES.has(parsed.fontSize)
+        ? parsed.fontSize
+        : DEFAULT_SETTINGS.fontSize,
+      density: VALID_DENSITIES.has(parsed.density)
+        ? parsed.density
+        : DEFAULT_SETTINGS.density,
+    };
   } catch {
     return DEFAULT_SETTINGS;
   }

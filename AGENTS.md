@@ -47,7 +47,7 @@ All file parsing and cloze generation run locally in the browser with zero backe
   - **Typing (`Escribir`)**: Auto-width inline text input validated on `Enter` or check button, with optional accent/diacritic forgiveness (`ignoreAccents: true/false`), masked character hints (`?`), and single or batch reveal (`👁`).
 - **Session Tracking & Reader Customization**:
   - Live progress bar, completed blank count, accuracy percentage, and current streak counter.
-  - Visual themes (`light`, `sepia`, `dark`), font sizes (`sm`, `md`, `lg`, `xl`), column widths (`narrow`, `normal`, `wide`), persisted in `localStorage`.
+  - Effort/volume-style stepped sliders (`SteppedSlider`) for blank density (`low`, `medium`, `high`), font sizes (`sm`, `md`, `lg`, `xl`), and column widths (`narrow`, `normal`, `wide`, `xwide`), plus visual themes (`light`, `sepia`, `dark`) and reading font families (`charter`, `helvetica`, `open-sans`, `times-new-roman`, `jost` — with `Open Sans` and `Jost` self-hosted locally via `@fontsource-variable`), all persisted in `localStorage`.
   - Per-paragraph Text-to-Speech (**TTS**) pronunciation button via Web Speech API (`en-US`, `es-ES`, `pt-BR`).
 
 ### 4. Hardened Container Deployment (`Dockerfile`, `compose.yml`, `docker/nginx.conf`)
@@ -88,6 +88,7 @@ All file parsing and cloze generation run locally in the browser with zero backe
 │   ├── components/
 │   │   ├── DocumentLoader.tsx        # File dropzone, paste form, and sample selector
 │   │   ├── ReaderToolbar.tsx         # Quick mode switches, stats strip, settings drawer
+│   │   ├── SteppedSlider.tsx         # Effort/volume-style stepped range slider control
 │   │   ├── ReaderView.tsx            # Pagination, Infinite Scroll observer, TTS controls
 │   │   └── ClozeBlank.tsx            # Inline multiple-choice popover & typing blank UI
 │   ├── data/

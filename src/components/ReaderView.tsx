@@ -186,7 +186,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
   return (
     <main
-      className={`reader-main font-${settings.fontSize} width-${settings.lineWidth}`}
+      className={`reader-main font-${settings.fontSize} width-${settings.lineWidth} reader-font-${settings.fontFamily}`}
       ref={topAnchorRef}
     >
       {/* Top Progress & Context Bar */}

@@ -39,7 +39,14 @@ export type ReaderTheme = 'light' | 'sepia' | 'dark';
 
 export type FontSizeOption = 'sm' | 'md' | 'lg' | 'xl';
 
-export type LineWidthOption = 'narrow' | 'normal' | 'wide';
+export type LineWidthOption = 'narrow' | 'normal' | 'wide' | 'xwide';
+
+export type ReaderFontFamily =
+  | 'charter'
+  | 'helvetica'
+  | 'open-sans'
+  | 'times-new-roman'
+  | 'jost';
 
 export interface ReaderSettings {
   layoutMode: ReaderLayoutMode;
@@ -51,6 +58,7 @@ export interface ReaderSettings {
   everyN: number;
   ignoreAccents: boolean;
   fontSize: FontSizeOption;
+  fontFamily: ReaderFontFamily;
   lineWidth: LineWidthOption;
   theme: ReaderTheme;
   enableAudioTTS: boolean;

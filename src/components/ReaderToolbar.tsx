@@ -19,10 +19,12 @@ import {
   LanguageSelection,
   LineWidthOption,
   ParsedDocument,
+  ReaderFontFamily,
   ReaderSettings,
   ReaderTheme,
   SupportedLanguage,
 } from '../types/reader';
+import { SliderStep, SteppedSlider } from './SteppedSlider';
 
 interface ReaderStats {
   totalBlanks: number;
@@ -48,6 +50,37 @@ const LANG_NAMES: Record<SupportedLanguage, string> = {
   en: 'English',
   pt: 'Português',
 };
+
+const DENSITY_STEPS: readonly SliderStep<ClozeDensity>[] = [
+  { value: 'low', shortLabel: 'Baja', badgeLabel: 'Baja · Pocos huecos' },
+  { value: 'medium', shortLabel: 'Media', badgeLabel: 'Media · Equilibrada' },
+  { value: 'high', shortLabel: 'Alta', badgeLabel: 'Alta · Máx. huecos' },
+];
+
+const FONT_SIZE_STEPS: readonly SliderStep<FontSizeOption>[] = [
+  { value: 'sm', shortLabel: 'Pequeño', badgeLabel: 'Pequeño · 16 px' },
+  { value: 'md', shortLabel: 'Medio', badgeLabel: 'Medio · 18 px' },
+  { value: 'lg', shortLabel: 'Grande', badgeLabel: 'Grande · 21 px' },
+  { value: 'xl', shortLabel: 'Extra', badgeLabel: 'Extra · 24 px' },
+];
+
+const LINE_WIDTH_STEPS: readonly SliderStep<LineWidthOption>[] = [
+  { value: 'narrow', shortLabel: 'Estrecho', badgeLabel: 'Estrecho · 660 px' },
+  { value: 'normal', shortLabel: 'Normal', badgeLabel: 'Normal · 820 px' },
+  { value: 'wide', shortLabel: 'Ancho', badgeLabel: 'Ancho · 1040 px' },
+  { value: 'xwide', shortLabel: 'Máximo', badgeLabel: 'Máximo · 1220 px' },
+];
+
+const FONT_FAMILY_OPTIONS: ReadonlyArray<{
+  value: ReaderFontFamily;
+  label: string;
+}> = [
+  { value: 'charter', label: 'Charter (Editorial)' },
+  { value: 'helvetica', label: 'Helvetica' },
+  { value: 'open-sans', label: 'Open Sans' },
+  { value: 'times-new-roman', label: 'Times New Roman' },
+  { value: 'jost', label: 'Jost' },
+];
 
 export const ReaderToolbar: React.FC<ReaderToolbarProps> = ({
   document,
@@ -193,35 +226,37 @@ export const ReaderToolbar: React.FC<ReaderToolbarProps> = ({
 
             {/* Density OR Every N */}
             {settings.targetMode === 'every-n' ? (
-              <div className="setting-field">
-                <label htmlFor="range-every-n">
-                  Frecuencia: cada <strong>{settings.everyN}</strong> palabras
-                </label>
+              <div className="setting-field stepped-slider">
+                <div className="stepped-slider__header">
+                  <label htmlFor="range-every-n" className="stepped-slider__label">
+                    Frecuencia de huecos
+                  </label>
+                  <span className="stepped-slider__badge">
+                    Cada {settings.everyN} palabras
+                  </span>
+                </div>
                 <input
                   id="range-every-n"
                   type="range"
+                  className="range-bar-native"
                   min={4}
                   max={15}
                   value={settings.everyN}
                   onChange={(e) => onUpdateSettings({ everyN: Number(e.target.value) })}
                 />
-              </div>
-            ) : (
-              <div className="setting-field">
-                <label>Densidad de huecos</label>
-                <div className="mini-pills">
-                  {(['low', 'medium', 'high'] as ClozeDensity[]).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      className={settings.density === d ? 'is-selected' : ''}
-                      onClick={() => onUpdateSettings({ density: d })}
-                    >
-                      {d === 'low' ? 'Baja' : d === 'medium' ? 'Media' : 'Alta'}
-                    </button>
-                  ))}
+                <div className="stepped-slider__scale-ends" aria-hidden="true">
+                  <span>Más huecos (4)</span>
+                  <span>Menos huecos (15)</span>
                 </div>
               </div>
+            ) : (
+              <SteppedSlider
+                id="slider-density"
+                label="Densidad de huecos"
+                value={settings.density}
+                steps={DENSITY_STEPS}
+                onChange={(density) => onUpdateSettings({ density })}
+              />
             )}
 
             {/* Language Selector */}
@@ -279,39 +314,41 @@ export const ReaderToolbar: React.FC<ReaderToolbarProps> = ({
               </div>
             </div>
 
-            {/* Font Size */}
+            {/* Font Family */}
             <div className="setting-field">
-              <label>Tamaño de texto</label>
-              <div className="mini-pills">
-                {(['sm', 'md', 'lg', 'xl'] as FontSizeOption[]).map((sz) => (
-                  <button
-                    key={sz}
-                    type="button"
-                    className={settings.fontSize === sz ? 'is-selected' : ''}
-                    onClick={() => onUpdateSettings({ fontSize: sz })}
-                  >
-                    {sz.toUpperCase()}
-                  </button>
+              <label htmlFor="select-font-family">Tipo de letra</label>
+              <select
+                id="select-font-family"
+                value={settings.fontFamily}
+                onChange={(e) =>
+                  onUpdateSettings({ fontFamily: e.target.value as ReaderFontFamily })
+                }
+              >
+                {FONT_FAMILY_OPTIONS.map((font) => (
+                  <option key={font.value} value={font.value}>
+                    {font.label}
+                  </option>
                 ))}
-              </div>
+              </select>
             </div>
 
+            {/* Font Size */}
+            <SteppedSlider
+              id="slider-font-size"
+              label="Tamaño de texto"
+              value={settings.fontSize}
+              steps={FONT_SIZE_STEPS}
+              onChange={(fontSize) => onUpdateSettings({ fontSize })}
+            />
+
             {/* Column Width */}
-            <div className="setting-field">
-              <label>Ancho de página</label>
-              <div className="mini-pills">
-                {(['narrow', 'normal', 'wide'] as LineWidthOption[]).map((w) => (
-                  <button
-                    key={w}
-                    type="button"
-                    className={settings.lineWidth === w ? 'is-selected' : ''}
-                    onClick={() => onUpdateSettings({ lineWidth: w })}
-                  >
-                    {w === 'narrow' ? 'Estrecho' : w === 'normal' ? 'Normal' : 'Ancho'}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <SteppedSlider
+              id="slider-line-width"
+              label="Ancho de página"
+              value={settings.lineWidth}
+              steps={LINE_WIDTH_STEPS}
+              onChange={(lineWidth) => onUpdateSettings({ lineWidth })}
+            />
 
             {/* Checkboxes / Toggles */}
             <div className="setting-field setting-field--checks">

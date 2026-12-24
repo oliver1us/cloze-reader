@@ -1,7 +1,11 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { detectLanguage } from '../cloze/languageDetector';
 import { checkBlankAnswer, processBlocksWithCloze } from '../cloze/clozeEngine';
+import { ReaderToolbar } from '../components/ReaderToolbar';
+import { ReaderView } from '../components/ReaderView';
 import {
   parseEpubToBlocks,
   parseMarkdownToBlocks,
@@ -9,7 +13,7 @@ import {
   parsePdfToBlocks,
   parsePlainTextToBlocks,
 } from '../parsers';
-import { ClozeBlankToken } from '../types/reader';
+import { ClozeBlankToken, ParsedDocument, ReaderSettings } from '../types/reader';
 
 function buildMinimalValidPdf(textLine: string): ArrayBuffer {
   const objects = [
@@ -187,5 +191,189 @@ describe('Document Parsers (TXT, MD, EPUB, PDF, Paste)', () => {
     const blocks = await parsePdfToBlocks(pdfBuffer);
     expect(blocks.length).toBeGreaterThanOrEqual(1);
     expect(blocks[0].text).toContain('However reading context matters.');
+  });
+});
+
+describe('Reader Settings UI (Stepped Sliders & Font Families)', () => {
+  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+  const baseSettings: ReaderSettings = {
+    layoutMode: 'pagination',
+    blocksPerPage: 6,
+    language: 'auto',
+    targetMode: 'connectors',
+    answerMode: 'multiple-choice',
+    density: 'medium',
+    everyN: 7,
+    ignoreAccents: true,
+    fontSize: 'md',
+    fontFamily: 'charter',
+    lineWidth: 'normal',
+    theme: 'light',
+    enableAudioTTS: false,
+  };
+
+  const sampleDoc: ParsedDocument = {
+    id: 'doc-ui-test',
+    title: 'Texto de Prueba',
+    sourceFormat: 'txt',
+    blocks: [{ id: 'b-1', type: 'paragraph', text: 'Sin embargo, leemos mejor así.' }],
+    detectedLanguage: 'es',
+    wordCount: 5,
+  };
+
+  it('renders effort-style stepped sliders for density, font size, and line width plus font family selector', () => {
+    const patches: Array<Partial<ReaderSettings>> = [];
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        React.createElement(ReaderToolbar, {
+          document: sampleDoc,
+          effectiveLanguage: 'es',
+          settings: baseSettings,
+          onUpdateSettings: (patch) => patches.push(patch),
+          stats: {
+            totalBlanks: 1,
+            answeredCorrect: 0,
+            revealedCount: 0,
+            accuracy: 100,
+            streak: 0,
+          },
+          onOpenLoader: () => {},
+          onResetAnswers: () => {},
+          onRegenerateBlanks: () => {},
+        })
+      );
+    });
+
+    // Open settings drawer
+    const settingsBtn = container.querySelector('.btn-settings') as HTMLButtonElement;
+    expect(settingsBtn).not.toBeNull();
+    act(() => {
+      settingsBtn.click();
+    });
+
+    // Verify all 3 stepped sliders and their active detail badges render
+    const densitySlider = container.querySelector('#slider-density') as HTMLInputElement;
+    const fontSizeSlider = container.querySelector('#slider-font-size') as HTMLInputElement;
+    const lineWidthSlider = container.querySelector('#slider-line-width') as HTMLInputElement;
+    expect(densitySlider).not.toBeNull();
+    expect(fontSizeSlider).not.toBeNull();
+    expect(lineWidthSlider).not.toBeNull();
+    expect(container.textContent).toContain('Media · Equilibrada');
+    expect(container.textContent).toContain('Medio · 18 px');
+    expect(container.textContent).toContain('Normal · 820 px');
+
+    // Slide line width to index 3 ('xwide')
+    const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value'
+    )?.set;
+    act(() => {
+      nativeInputValueSetter?.call(lineWidthSlider, '3');
+      lineWidthSlider.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(patches).toContainEqual({ lineWidth: 'xwide' });
+
+    // Click a stepped tick button directly ('Extra' -> fontSize: 'xl')
+    const tickButtons = Array.from(
+      container.querySelectorAll('.stepped-slider__tick')
+    ) as HTMLButtonElement[];
+    const extraTick = tickButtons.find((b) => b.textContent === 'Extra');
+    expect(extraTick).toBeDefined();
+    act(() => {
+      extraTick?.click();
+    });
+    expect(patches).toContainEqual({ fontSize: 'xl' });
+
+    // Click 'Alta' tick on density slider
+    const highDensityTick = tickButtons.find((b) => b.textContent === 'Alta');
+    expect(highDensityTick).toBeDefined();
+    act(() => {
+      highDensityTick?.click();
+    });
+    expect(patches).toContainEqual({ density: 'high' });
+
+    // Verify all 5 font families exist and selecting Jost / Times New Roman dispatches fontFamily
+    const fontSelect = container.querySelector('#select-font-family') as HTMLSelectElement;
+    expect(fontSelect).not.toBeNull();
+    const optionValues = Array.from(fontSelect.options).map((o) => o.value);
+    expect(optionValues).toEqual([
+      'charter',
+      'helvetica',
+      'open-sans',
+      'times-new-roman',
+      'jost',
+    ]);
+
+    const nativeSelectSetter = Object.getOwnPropertyDescriptor(
+      HTMLSelectElement.prototype,
+      'value'
+    )?.set;
+    for (const family of ['helvetica', 'open-sans', 'times-new-roman', 'jost'] as const) {
+      act(() => {
+        nativeSelectSetter?.call(fontSelect, family);
+        fontSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(patches).toContainEqual({ fontFamily: family });
+    }
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it('applies selected reader-font-* and width-* classes on ReaderView', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    const processed = processBlocksWithCloze(sampleDoc.blocks, {
+      language: 'es',
+      targetMode: 'connectors',
+      density: 'medium',
+      everyN: 7,
+    });
+
+    act(() => {
+      root.render(
+        React.createElement(ReaderView, {
+          documentId: sampleDoc.id,
+          blocks: processed,
+          settings: {
+            ...baseSettings,
+            fontFamily: 'jost',
+            lineWidth: 'xwide',
+            fontSize: 'lg',
+          },
+          effectiveLanguage: 'es',
+          attempts: {},
+          activeBlankId: null,
+          onActivateBlank: () => {},
+          onDeactivateBlank: () => {},
+          onSelectOption: () => {},
+          onTypeChange: () => {},
+          onSubmitTyped: () => {},
+          onToggleHint: () => {},
+          onRevealBlank: () => {},
+          onRevealBatch: () => {},
+        })
+      );
+    });
+
+    const mainEl = container.querySelector('main.reader-main');
+    expect(mainEl).not.toBeNull();
+    expect(mainEl?.classList.contains('reader-font-jost')).toBe(true);
+    expect(mainEl?.classList.contains('width-xwide')).toBe(true);
+    expect(mainEl?.classList.contains('font-lg')).toBe(true);
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
   });
 });
