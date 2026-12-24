@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -64,6 +64,40 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
 
   const sentinelRef = useRef<HTMLDivElement>(null);
   const topAnchorRef = useRef<HTMLDivElement>(null);
+  const surface = useRef<HTMLElement>(null);
+  const [layout, setLayout] = useState(settings.layoutMode);
+  const anchor = useRef<{ index: number; top: number } | null>(null);
+
+  // Measure the first visible paragraph before replacing the page or scroll window.
+  useLayoutEffect(() => {
+    if (!surface.current) return;
+    const start = layout === 'pagination' ? (currentPage - 1) * settings.blocksPerPage : 0;
+    const items = surface.current.children;
+    if (layout !== settings.layoutMode) {
+      const edge = document.querySelector('.reader-toolbar')?.getBoundingClientRect().bottom ?? 0;
+      const offset = Array.from(items).findIndex(item => item.getBoundingClientRect().bottom > edge);
+      const item = items[offset];
+      if (item) {
+        const index = start + offset;
+        const top = item.getBoundingClientRect().top;
+        // On later pages the space above the first paragraph becomes more text.
+        // Keep the previous page out of view so toggling back selects the same page.
+        anchor.current = { index, top: start > 0 ? Math.min(top, edge + 8) : top };
+        if (settings.layoutMode === 'pagination') {
+          setCurrentPage(Math.floor(index / settings.blocksPerPage) + 1);
+        } else {
+          // Render beyond the page so a short page can still scroll to its anchor.
+          const end = Math.min(blocks.length, start + items.length + INFINITE_BATCH_INCREMENT);
+          setInfiniteVisibleCount(count => Math.max(count, end));
+        }
+      }
+      setLayout(settings.layoutMode);
+    } else if (anchor.current) {
+      const item = items[anchor.current.index - start];
+      if (item) window.scrollBy(0, item.getBoundingClientRect().top - anchor.current.top);
+      anchor.current = null;
+    }
+  }, [layout, settings.layoutMode, settings.blocksPerPage, currentPage, blocks.length]);
 
   // Reset pagination & infinite scroll window when a new document is loaded
   useEffect(() => {
@@ -89,7 +123,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       const clamped = Math.max(1, Math.min(totalPages, page));
       setCurrentPage(clamped);
       onDeactivateBlank();
-      topAnchorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      topAnchorRef.current?.scrollIntoView({ block: 'start' });
     },
     [totalPages, onDeactivateBlank]
   );
@@ -99,7 +133,8 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
     if (settings.layoutMode !== 'pagination') return;
     const handleKey = (e: KeyboardEvent) => {
       const tag = (document.activeElement?.tagName ?? '').toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' ||
+          document.activeElement?.closest('.settings-drawer')) return;
       if (e.key === 'ArrowLeft' && currentPage > 1) {
         e.preventDefault();
         goToPage(currentPage - 1);
@@ -137,12 +172,12 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
   }, [settings.layoutMode, infiniteVisibleCount, blocks.length]);
 
   const visibleBlocks = useMemo(() => {
-    if (settings.layoutMode === 'pagination') {
+    if (layout === 'pagination') {
       const start = (currentPage - 1) * settings.blocksPerPage;
       return blocks.slice(start, start + settings.blocksPerPage);
     }
     return blocks.slice(0, infiniteVisibleCount);
-  }, [blocks, settings.layoutMode, settings.blocksPerPage, currentPage, infiniteVisibleCount]);
+  }, [blocks, layout, settings.blocksPerPage, currentPage, infiniteVisibleCount]);
 
   const visibleUnresolvedBlanks = useMemo(() => {
     const list: ClozeBlankToken[] = [];
@@ -197,30 +232,30 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
         />
       </div>
 
-      {settings.layoutMode === 'pagination' ? (
+      {layout === 'pagination' ? (
         <nav className="pagination-bar pagination-bar--top" aria-label="Paginación superior">
           <div className="pagination-bar__nav">
             <button
               type="button"
               className="btn-page"
+              aria-label="Página anterior"
               disabled={currentPage <= 1}
               onClick={() => goToPage(currentPage - 1)}
             >
               <ChevronLeft size={17} />
-              <span>Anterior</span>
             </button>
 
             <span className="pagination-bar__indicator">
-              Página <strong>{currentPage}</strong> de <strong>{totalPages}</strong>
+              {currentPage} / {totalPages}
             </span>
 
             <button
               type="button"
               className="btn-page"
+              aria-label="Página siguiente"
               disabled={currentPage >= totalPages}
               onClick={() => goToPage(currentPage + 1)}
             >
-              <span>Siguiente</span>
               <ChevronRight size={17} />
             </button>
           </div>
@@ -232,16 +267,14 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               onClick={() => onRevealBatch(visibleUnresolvedBlanks)}
             >
               <Eye size={14} />
-              <span>Revelar página ({visibleUnresolvedBlanks.length})</span>
+                <span>Revelar ({visibleUnresolvedBlanks.length})</span>
             </button>
           )}
         </nav>
       ) : (
         <div className="infinite-status-bar">
           <span>
-            Scroll infinito activo · Mostrando{' '}
-            <strong>{Math.min(infiniteVisibleCount, blocks.length)}</strong> de{' '}
-            <strong>{blocks.length}</strong> bloques ({progressPercent}%)
+            {Math.min(infiniteVisibleCount, blocks.length)} / {blocks.length} bloques
           </span>
           {visibleUnresolvedBlanks.length > 0 && (
             <button
@@ -250,14 +283,14 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
               onClick={() => onRevealBatch(visibleUnresolvedBlanks)}
             >
               <Eye size={14} />
-              <span>Revelar visibles ({visibleUnresolvedBlanks.length})</span>
+              <span>Revelar ({visibleUnresolvedBlanks.length})</span>
             </button>
           )}
         </div>
       )}
 
       {/* Reader Paper Surface */}
-      <article className="reader-surface">
+      <article className="reader-surface" ref={surface} lang={effectiveLanguage}>
         {visibleBlocks.map((block) => {
           const content = block.tokens.map((token, idx) => {
             if (token.type === 'text') {
@@ -326,7 +359,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
                       ? 'Detener audio'
                       : 'Escuchar pronunciación del párrafo'
                   }
-                  aria-label="Escuchar párrafo"
+                  aria-label={speakingBlockId === block.id ? 'Detener audio' : 'Escuchar párrafo'}
                 >
                   {speakingBlockId === block.id ? <Square size={14} /> : <Volume2 size={15} />}
                 </button>
@@ -337,7 +370,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
       </article>
 
       {/* Bottom Navigation: Pagination or Infinite Scroll Sentinel */}
-      {settings.layoutMode === 'pagination' ? (
+      {layout === 'pagination' ? (
         <nav className="pagination-bar pagination-bar--bottom" aria-label="Paginación inferior">
           <button
             type="button"
@@ -346,7 +379,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             onClick={() => goToPage(currentPage - 1)}
           >
             <ChevronLeft size={17} />
-            <span>Página anterior</span>
+            <span>Anterior</span>
           </button>
 
           <div className="pagination-jump">
@@ -372,7 +405,7 @@ export const ReaderView: React.FC<ReaderViewProps> = ({
             disabled={currentPage >= totalPages}
             onClick={() => goToPage(currentPage + 1)}
           >
-            <span>Página siguiente</span>
+            <span>Siguiente</span>
             <ChevronRight size={17} />
           </button>
         </nav>
