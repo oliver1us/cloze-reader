@@ -40,14 +40,16 @@ All file parsing and cloze generation run locally in the browser with zero backe
 
 ### 3. Interactive Reader & Exercise Modes (`src/components/`)
 - **Navigation Modes**:
+  - Sticky `Páginas / Continuo` and `Opciones / Escribir` controls remain available on small screens. Changing layout keeps the current paragraph in view, and switching either mode preserves attempts and stats.
   - **Pagination** (`layoutMode: 'pagination'`): Configurable blocks per page (`4`, `6`, `10`, `15`), top/bottom page controls, range slider jump, and `ArrowLeft` / `ArrowRight` keyboard navigation when not focused in an input.
   - **Infinite Scroll** (`layoutMode: 'infinite-scroll'`): Progressive batch rendering via `IntersectionObserver` (`+10` blocks per scroll trigger) with manual load-more fallback and scroll-to-top button.
 - **Answer Modes**:
-  - **Multiple Choice (`4 Opciones`)**: Inline pill opens a floating 4-option popover; supports keyboard shortcuts `1`–`4`, `Escape` to close, hints, reveal, and automatic focus advance to the next unresolved blank upon a correct pick.
+  - **Multiple Choice (`Opciones`)**: Inline blank opens a floating 4-option popover; supports keyboard shortcuts `1`–`4`, `Escape` to close, hints, reveal, and automatic focus advance to the next unresolved blank upon a correct pick.
   - **Typing (`Escribir`)**: Auto-width inline text input validated on `Enter` or check button, with optional accent/diacritic forgiveness (`ignoreAccents: true/false`), masked character hints (`?`), and single or batch reveal (`👁`).
 - **Session Tracking & Reader Customization**:
   - Live progress bar, completed blank count, accuracy percentage, and current streak counter.
-  - Effort/volume-style stepped sliders (`SteppedSlider`) for blank density (`low`, `medium`, `high`), font sizes (`sm`, `md`, `lg`, `xl`), and column widths (`narrow`, `normal`, `wide`, `xwide`), plus visual themes (`light`, `sepia`, `dark`) and reading font families (`charter`, `helvetica`, `open-sans`, `times-new-roman`, `jost` — with `Open Sans` and `Jost` self-hosted locally via `@fontsource-variable`), all persisted in `localStorage`.
+  - Side drawer with stepped sliders and −/+ buttons for font sizes (`sm`, `md`, `lg`, `xl`) and column widths (`narrow`, `normal`, `wide`, `xwide`), segmented blank density (`low`, `medium`, `high`), visual themes (`light`, `sepia`, `dark`) and reading font previews (`charter`, `helvetica`, `open-sans`, `times-new-roman`, `jost` — with `Open Sans` and `Jost` self-hosted locally via `@fontsource-variable`), all persisted in `localStorage`.
+  - Floating choices and typing tools adapt to the viewport. Correct answers have a solid underline and a brief highlight respecting reduced motion; revealed answers use a dashed underline.
   - Per-paragraph Text-to-Speech (**TTS**) pronunciation button via Web Speech API (`en-US`, `es-ES`, `pt-BR`).
 
 ### 4. Hardened Container Deployment (`Dockerfile`, `compose.yml`, `docker/nginx.conf`)
@@ -88,7 +90,7 @@ All file parsing and cloze generation run locally in the browser with zero backe
 │   ├── components/
 │   │   ├── DocumentLoader.tsx        # File dropzone, paste form, and sample selector
 │   │   ├── ReaderToolbar.tsx         # Quick mode switches, stats strip, settings drawer
-│   │   ├── SteppedSlider.tsx         # Effort/volume-style stepped range slider control
+│   │   ├── SteppedSlider.tsx         # Stepped size and width controls with −/+ buttons
 │   │   ├── ReaderView.tsx            # Pagination, Infinite Scroll observer, TTS controls
 │   │   └── ClozeBlank.tsx            # Inline multiple-choice popover & typing blank UI
 │   ├── data/
@@ -96,7 +98,8 @@ All file parsing and cloze generation run locally in the browser with zero backe
 │   ├── styles/
 │   │   └── app.css                   # Theme variables (Light/Sepia/Dark) & responsive layout
 │   └── __tests__/
-│       └── clozeAndParsers.test.ts   # Vitest suite covering EN/ES/PT cloze + TXT/MD/PDF/EPUB
+│       ├── clozeAndParsers.test.ts   # Vitest suite covering cloze, parsers and reader settings
+│       └── readerInteraction.test.tsx # Keyboard, feedback, focus and mode switching tests
 └── vite.config.ts                    # Vite React configuration
 ```
 
